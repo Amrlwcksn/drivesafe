@@ -1,223 +1,269 @@
+import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
-import '../models/vehicle.dart';
-import '../models/maintenance_item.dart';
-import '../models/maintenance_log.dart';
+
+import '../models/hazard_marker.dart';
+import '../models/trip_alert.dart';
+import '../models/trip_point.dart';
+import '../models/trip_session.dart';
 
 class DatabaseService {
-  static final DatabaseService _instance = DatabaseService._internal();
-  static Database? _database;
+  static final DatabaseService instance = DatabaseService();
 
-  factory DatabaseService() => _instance;
+  final DatabaseFactory? factory;
+  final String? pathOverride;
+  Database? _db;
 
-  DatabaseService._internal();
+  DatabaseService({this.factory, this.pathOverride});
 
   Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    if (_db != null && _db!.isOpen) return _db!;
+    _db = await _open();
+    return _db!;
   }
 
-  Future<Database> _initDatabase() async {
-    String path = join(await getDatabasesPath(), 'drivesafe.db');
-    return await openDatabase(
+  Future<Database> _open() async {
+    final String path =
+        pathOverride ?? p.join(await getDatabasesPath(), 'drivesafe.db');
+    final options = OpenDatabaseOptions(
+      version: 1,
+      onConfigure: _onConfigure,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
+    if (factory != null) {
+      return factory!.openDatabase(path, options: options);
+    }
+    return openDatabase(
       path,
-      version: 7, // Increment version to force retry
+      version: 1,
+      onConfigure: _onConfigure,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
   }
 
-  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 7) {
-      // Add intervalDay column to existing table
-      // Check if column exists first to be safe, or just add it
-      // Simple migration:
-      try {
-        await db.execute(
-          'ALTER TABLE maintenance_items ADD COLUMN intervalDay INTEGER DEFAULT 0',
-        );
-      } catch (e) {
-        // Ignore if column already exists (e.g. dev fluctuations)
-        print('Error adding column: $e');
-      }
-    }
+  static Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  Future _onCreate(Database db, int version) async {
+  static Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
-      CREATE TABLE vehicles(
+      CREATE TABLE trip_sessions(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT,
-        type INTEGER,
-        year INTEGER,
-        currentOdometer REAL
-      )
-    ''');
-
-    // Spec 4.3 & 7: distance_logs
-    await db.execute('''
-      CREATE TABLE distance_logs(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        vehicleId INTEGER,
-        date TEXT,
-        previousOdometer REAL,
-        newOdometer REAL,
-        addedDistance REAL,
-        FOREIGN KEY (vehicleId) REFERENCES vehicles (id) ON DELETE CASCADE
+        startedAt TEXT NOT NULL,
+        endedAt TEXT NOT NULL,
+        distanceKm REAL NOT NULL DEFAULT 0,
+        durationSec INTEGER NOT NULL DEFAULT 0,
+        avgSpeedKmh REAL NOT NULL DEFAULT 0,
+        maxSpeedKmh REAL NOT NULL DEFAULT 0,
+        notes TEXT NOT NULL DEFAULT '',
+        editedManually INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
       )
     ''');
 
     await db.execute('''
-      CREATE TABLE maintenance_items(
+      CREATE TABLE trip_points(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        vehicleId INTEGER,
-        name TEXT,
-        lastServiceDate TEXT,
-        lastServiceOdometer REAL,
-        intervalDistance REAL,
-        intervalMonth INTEGER,
-        intervalDay INTEGER,
-        iconCode INTEGER,
-        oilBrand TEXT,
-        oilVolume TEXT,
-        FOREIGN KEY (vehicleId) REFERENCES vehicles (id) ON DELETE CASCADE
+        tripSessionId INTEGER NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        speed REAL,
+        altitude REAL,
+        accuracy REAL NOT NULL DEFAULT 0,
+        recordedAt TEXT NOT NULL,
+        FOREIGN KEY (tripSessionId) REFERENCES trip_sessions (id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX idx_trip_points_session ON trip_points (tripSessionId)',
+    );
+
+    await db.execute('''
+      CREATE TABLE hazard_markers(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        label TEXT NOT NULL,
+        type TEXT NOT NULL DEFAULT 'lainnya',
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        radiusM REAL NOT NULL DEFAULT 200,
+        voiceText TEXT NOT NULL DEFAULT 'ada bahaya',
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
       )
     ''');
 
     await db.execute('''
-      CREATE TABLE maintenance_logs(
+      CREATE TABLE trip_alerts(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        maintenanceItemId INTEGER,
-        date TEXT,
-        odometer REAL,
-        notes TEXT,
-        oilBrand TEXT,
-        oilVolume TEXT,
-        FOREIGN KEY (maintenanceItemId) REFERENCES maintenance_items (id) ON DELETE CASCADE
+        tripSessionId INTEGER NOT NULL,
+        hazardMarkerId INTEGER,
+        triggeredAt TEXT NOT NULL,
+        distanceM REAL NOT NULL DEFAULT 0,
+        snapshotLabel TEXT NOT NULL DEFAULT '',
+        snapshotVoiceText TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (tripSessionId) REFERENCES trip_sessions (id) ON DELETE CASCADE
       )
     ''');
+    await db.execute(
+      'CREATE INDEX idx_trip_alerts_session ON trip_alerts (tripSessionId)',
+    );
   }
 
-  // Vehicle CRUD
-  Future<int> insertVehicle(Vehicle vehicle) async {
-    Database db = await database;
-    return await db.insert('vehicles', vehicle.toMap());
+  static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    // Skema masih versi 1; tambahkan migrasi bertahap di sini saat versi naik.
   }
 
-  Future<List<Vehicle>> getVehicles() async {
-    Database db = await database;
-    List<Map<String, dynamic>> maps = await db.query('vehicles');
-    return List.generate(maps.length, (i) => Vehicle.fromMap(maps[i]));
+  // ---------------- Trip sessions ----------------
+
+  Future<int> insertTripSession(TripSession session) async {
+    final db = await database;
+    return db.insert('trip_sessions', session.toMap()..remove('id'));
   }
 
-  Future<int> updateVehicle(Vehicle vehicle) async {
-    Database db = await database;
-    return await db.update(
-      'vehicles',
-      vehicle.toMap(),
+  Future<int> updateTripSession(TripSession session) async {
+    final db = await database;
+    return db.update(
+      'trip_sessions',
+      session.toMap()..remove('id'),
       where: 'id = ?',
-      whereArgs: [vehicle.id],
+      whereArgs: [session.id],
     );
   }
 
-  Future<int> deleteVehicle(int id) async {
-    Database db = await database;
-    return await db.delete('vehicles', where: 'id = ?', whereArgs: [id]);
-  }
-
-  // Maintenance Item CRUD
-  Future<int> insertMaintenanceItem(MaintenanceItem item) async {
-    Database db = await database;
-    return await db.insert('maintenance_items', item.toMap());
-  }
-
-  Future<int> updateMaintenanceItem(MaintenanceItem item) async {
-    Database db = await database;
-    return await db.update(
-      'maintenance_items',
-      item.toMap(),
-      where: 'id = ?',
-      whereArgs: [item.id],
-    );
-  }
-
-  Future<List<MaintenanceItem>> getMaintenanceItems(int vehicleId) async {
-    Database db = await database;
-    List<Map<String, dynamic>> maps = await db.query(
-      'maintenance_items',
-      where: 'vehicleId = ?',
-      whereArgs: [vehicleId],
-    );
-    return List.generate(maps.length, (i) => MaintenanceItem.fromMap(maps[i]));
-  }
-
-  Future<int> deleteMaintenanceItem(int id) async {
-    Database db = await database;
-    return await db.delete(
-      'maintenance_items',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
-  Future<void> clearAllData() async {
-    Database db = await database;
-    await db.delete('vehicles');
-    await db.delete('maintenance_items');
-    await db.delete('maintenance_logs');
-  }
-
-  Future<void> insertDistanceLog(
-    int vehicleId,
-    String date,
-    double prevOdo,
-    double newOdo,
-    double added,
-  ) async {
-    Database db = await database;
-    await db.insert('distance_logs', {
-      'vehicleId': vehicleId,
-      'date': date,
-      'previousOdometer': prevOdo,
-      'newOdometer': newOdo,
-      'addedDistance': added,
+  Future<int> deleteTripSession(int id) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      await txn.delete(
+        'trip_alerts',
+        where: 'tripSessionId = ?',
+        whereArgs: [id],
+      );
+      await txn.delete(
+        'trip_points',
+        where: 'tripSessionId = ?',
+        whereArgs: [id],
+      );
+      return txn.delete('trip_sessions', where: 'id = ?', whereArgs: [id]);
     });
   }
 
-  Future<List<Map<String, dynamic>>> getDistanceLogs(int vehicleId) async {
-    Database db = await database;
-    return await db.query(
-      'distance_logs',
-      where: 'vehicleId = ?',
-      whereArgs: [vehicleId],
-      orderBy: 'date DESC',
+  Future<List<TripSession>> getTripSessions() async {
+    final db = await database;
+    final maps = await db.query('trip_sessions', orderBy: 'startedAt DESC');
+    return maps.map(TripSession.fromMap).toList();
+  }
+
+  Future<TripSession?> getTripSession(int id) async {
+    final db = await database;
+    final maps = await db.query(
+      'trip_sessions',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return TripSession.fromMap(maps.first);
+  }
+
+  Future<double> getTotalDistanceKm() async {
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COALESCE(SUM(distanceKm), 0) AS total FROM trip_sessions',
+    );
+    final value = result.first['total'];
+    if (value is num) return value.toDouble();
+    return 0;
+  }
+
+  // ---------------- Trip points ----------------
+
+  Future<void> insertTripPoints(List<TripPoint> points) async {
+    if (points.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final point in points) {
+        batch.insert('trip_points', point.toMap()..remove('id'));
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  Future<List<TripPoint>> getTripPoints(int tripSessionId) async {
+    final db = await database;
+    final maps = await db.query(
+      'trip_points',
+      where: 'tripSessionId = ?',
+      whereArgs: [tripSessionId],
+      orderBy: 'recordedAt ASC',
+    );
+    return maps.map(TripPoint.fromMap).toList();
+  }
+
+  // ---------------- Hazard markers ----------------
+
+  Future<int> insertMarker(HazardMarker marker) async {
+    final db = await database;
+    return db.insert('hazard_markers', marker.toMap()..remove('id'));
+  }
+
+  Future<int> updateMarker(HazardMarker marker) async {
+    final db = await database;
+    return db.update(
+      'hazard_markers',
+      marker.toMap()..remove('id'),
+      where: 'id = ?',
+      whereArgs: [marker.id],
     );
   }
 
-  // Maintenance Log CRUD
-  Future<int> insertMaintenanceLog(MaintenanceLog log) async {
-    Database db = await database;
-    return await db.insert('maintenance_logs', log.toMap());
+  Future<int> deleteMarker(int id) async {
+    final db = await database;
+    return db.delete('hazard_markers', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<List<MaintenanceLog>> getMaintenanceLogs(int itemId) async {
-    Database db = await database;
-    List<Map<String, dynamic>> maps = await db.query(
-      'maintenance_logs',
-      where: 'maintenanceItemId = ?',
-      whereArgs: [itemId],
-      orderBy: 'date DESC',
-    );
-    return List.generate(maps.length, (i) => MaintenanceLog.fromMap(maps[i]));
+  Future<List<HazardMarker>> getMarkers() async {
+    final db = await database;
+    final maps = await db.query('hazard_markers', orderBy: 'createdAt DESC');
+    return maps.map(HazardMarker.fromMap).toList();
   }
 
-  Future<List<MaintenanceLog>> getAllMaintenanceLogs() async {
-    Database db = await database;
-    List<Map<String, dynamic>> maps = await db.query(
-      'maintenance_logs',
-      orderBy: 'date DESC',
+  Future<List<HazardMarker>> getActiveMarkers() async {
+    final db = await database;
+    final maps = await db.query(
+      'hazard_markers',
+      where: 'active = ?',
+      whereArgs: [1],
+      orderBy: 'createdAt DESC',
     );
-    return List.generate(maps.length, (i) => MaintenanceLog.fromMap(maps[i]));
+    return maps.map(HazardMarker.fromMap).toList();
+  }
+
+  // ---------------- Trip alerts ----------------
+
+  Future<int> insertTripAlert(TripAlert alert) async {
+    final db = await database;
+    return db.insert('trip_alerts', alert.toMap()..remove('id'));
+  }
+
+  Future<List<TripAlert>> getTripAlerts(int tripSessionId) async {
+    final db = await database;
+    final maps = await db.query(
+      'trip_alerts',
+      where: 'tripSessionId = ?',
+      whereArgs: [tripSessionId],
+      orderBy: 'triggeredAt ASC',
+    );
+    return maps.map(TripAlert.fromMap).toList();
+  }
+
+  Future<void> close() async {
+    if (_db != null && _db!.isOpen) {
+      await _db!.close();
+    }
+    _db = null;
   }
 }

@@ -1,174 +1,209 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../providers/vehicle_provider.dart';
-import 'dashboard_screen.dart';
-import 'maintenance_screen.dart';
-import 'history_screen.dart';
-import 'profile_screen.dart';
-import '../theme/app_theme.dart';
-import '../widgets/glass_container.dart';
 
-import '../services/notification_service.dart';
+import '../core/utils/responsive.dart';
+import '../providers/trip_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_background.dart';
+import '../widgets/glass_container.dart';
+import 'drive_screen.dart';
+import 'markers_screen.dart';
+import 'settings_screen.dart';
+import 'trips_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
+
+  /// Jarak dari tepi bawah layar yang perlu disisakan konten halaman agar
+  /// tidak tertutup navigasi kaca mengambang (di luar safe-area bawah).
+  static const double navClearance = 92;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
-
-  final List<Widget> _screens = [
-    const DashboardScreen(),
-    const MaintenanceScreen(),
-    const HistoryScreen(),
-    const ProfileScreen(),
-  ];
-
-  late TextEditingController _usernameController;
+  int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _usernameController = TextEditingController();
-    // Initialize notifications non-blocking
-    NotificationService().init().catchError((e) {
-      debugPrint('Notification init failed: $e');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<TripProvider>().initialize();
     });
   }
 
-  @override
-  void dispose() {
-    _usernameController.dispose();
-    super.dispose();
+  Widget _buildPage() {
+    switch (_index) {
+      case 0:
+        return const DriveScreen();
+      case 1:
+        return const TripsScreen();
+      case 2:
+        return const MarkersScreen();
+      default:
+        return const SettingsScreen();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<VehicleProvider>(
-      builder: (context, provider, child) {
-        // 1. Loading State
-        if (!provider.isInitialized) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
+    final useRail = Responsive.useSideRail(context);
+    final navItems = [
+      (
+        icon: Icons.two_wheeler_outlined,
+        selectedIcon: Icons.two_wheeler_rounded,
+        label: 'Berkendara',
+      ),
+      (
+        icon: Icons.route_outlined,
+        selectedIcon: Icons.route_rounded,
+        label: 'Perjalanan',
+      ),
+      (
+        icon: Icons.warning_amber_outlined,
+        selectedIcon: Icons.warning_amber_rounded,
+        label: 'Penanda',
+      ),
+      (
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings_rounded,
+        label: 'Pengaturan',
+      ),
+    ];
 
-        // 2. Setup Required State
-        if (provider.username.isEmpty) {
-          return _buildSetupScreen(context, provider);
-        }
-
-        // 3. Main App State
-        return Scaffold(
-          body: _screens[_currentIndex],
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
-            },
-            backgroundColor: Colors.transparent,
-            indicatorColor: AppTheme.iosBlue.withOpacity(0.2),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Home',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.build_outlined),
-                selectedIcon: Icon(Icons.build),
-                label: 'Maintenance',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.history_outlined),
-                selectedIcon: Icon(Icons.history),
-                label: 'History',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Profile',
-              ),
-            ],
-          ),
-        ).applyGlassBackground(context);
-      },
-    );
-  }
-
-  Widget _buildSetupScreen(BuildContext context, VehicleProvider provider) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: GlassContainer(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.account_circle,
-                  size: 80,
-                  color: AppTheme.iosBlue,
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Selamat Datang!',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Silakan masukkan nama Anda untuk memulai menggunakan Drivesafe.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.iosGrey),
-                ),
-                const SizedBox(height: 32),
-                GlassContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    controller: _usernameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      hintText: 'Nama Panggilan',
-                      border: InputBorder.none,
-                      prefixIcon: Icon(Icons.person, color: AppTheme.iosBlue),
-                    ),
-                    textCapitalization: TextCapitalization.words,
+    if (useRail) {
+      return AppBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Row(
+            children: [
+              SafeArea(
+                right: false,
+                minimum: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                child: GlassContainer(
+                  width: 92,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 6,
+                  ),
+                  borderRadius: 28,
+                  opacity: 0.84,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < navItems.length; i++) ...[
+                        _RailNavItem(
+                          icon: navItems[i].icon,
+                          selectedIcon: navItems[i].selectedIcon,
+                          label: navItems[i].label,
+                          selected: _index == i,
+                          onTap: () => setState(() => _index = i),
+                        ),
+                        if (i < navItems.length - 1) const SizedBox(height: 8),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (_usernameController.text.trim().isNotEmpty) {
-                        provider.setUsername(_usernameController.text.trim());
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.iosBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.all(16.0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 5,
-                      shadowColor: AppTheme.iosBlue.withOpacity(0.4),
-                    ),
-                    child: const Text(
-                      'Mulai Berkendara',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
+              ),
+              Expanded(child: _buildPage()),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return AppBackground(
+      child: Scaffold(
+        extendBody: true,
+        backgroundColor: Colors.transparent,
+        body: _buildPage(),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: GlassContainer(
+                padding: const EdgeInsets.all(6),
+                borderRadius: 28,
+                opacity: 0.82,
+                child: SizedBox(
+                  height: 58,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < navItems.length; i++)
+                        _NavItem(
+                          icon: navItems[i].icon,
+                          selectedIcon: navItems[i].selectedIcon,
+                          label: navItems[i].label,
+                          selected: _index == i,
+                          onTap: () => setState(() => _index = i),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = selected ? AppTheme.iosBlue : AppTheme.muteOf(context);
+    final activeColor = isDark
+        ? AppTheme.iosBlue.withValues(alpha: 0.2)
+        : AppTheme.iosBlue.withValues(alpha: 0.1);
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: selected ? activeColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(selected ? selectedIcon : icon, size: 22, color: color),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1,
+                    color: color,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   ),
                 ),
               ],
@@ -176,15 +211,60 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ),
       ),
-    ).applyGlassBackground(context);
+    );
   }
 }
 
-extension GlassScaffold on Scaffold {
-  Widget applyGlassBackground(BuildContext context) {
-    return Container(
-      decoration: AppTheme.getScaffoldDecoration(context),
-      child: this,
+class _RailNavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RailNavItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = selected ? AppTheme.iosBlue : AppTheme.muteOf(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: selected
+              ? AppTheme.iosBlue.withValues(alpha: isDark ? 0.22 : 0.12)
+              : Colors.transparent,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(selected ? selectedIcon : icon, color: color, size: 22),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

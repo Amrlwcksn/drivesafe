@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "id": "contoh.suara.anda",
+  "name": "Paket Suara Saya",
+  "description": "Template paket suara DriveSafe. Ganti klip di folder audio/ lalu sesuaikan manifest.json bila perlu.",
+  "accent": "en-GB",
+  "outputLocale": "en-GB",
+  "responses": {
+    "greeting.intercom": [
+      {
+        "audio": "audio/responses/greeting_intercom.mp3",
+        "text": "DriveSafe connected. Ride safely."
+      }
+    ],
+    "trip.start": [
+      {
+        "audio": "audio/responses/trip_start.mp3",
+        "text": "Trip started. Ride safely."
+      }
+    ],
+    "trip.summary": [
+      {
+        "audio": [
+          "audio/responses/summary_saved.mp3",
+          "@distanceKm",
+          "audio/responses/kilometers.mp3",
+          "audio/responses/summary_duration.mp3",
+          "@duration",
+          "audio/responses/summary_avg.mp3",
+          "@avgSpeed",
+          "audio/responses/kmh.mp3",
+          "audio/responses/summary_max.mp3",
+          "@maxSpeed",
+          "audio/responses/kmh.mp3"
+        ],
+        "text": "Trip saved. Distance, @distanceKm kilometers. Duration, @duration. Average speed, @avgSpeed kilometers per hour. Maximum speed, @maxSpeed kilometers per hour."
+      }
+    ],
+    "alert.overspeed": [
+      {
+        "audio": [
+          "audio/responses/overspeed_speed.mp3",
+          "@speed",
+          "audio/responses/kmh.mp3",
+          "audio/responses/overspeed_limit.mp3",
+          "@limit",
+          "audio/responses/kmh.mp3"
+        ],
+        "text": "Speed @speed kilometers per hour. The limit is @limit kilometers per hour."
+      }
+    ],
+    "alert.periodic.distance": [
+      {
+        "audio": [
+          "audio/responses/periodic_distance.mp3",
+          "@periodicKm",
+          "audio/responses/kilometers.mp3"
+        ],
+        "text": "You have travelled @periodicKm kilometers."
+      }
+    ],
+    "alert.periodic.time": [
+      {
+        "audio": [
+          "audio/responses/periodic_time.mp3",
+          "@periodicMinutes",
+          "audio/words/minutes.mp3"
+        ],
+        "text": "You have been riding for @periodicMinutes minutes."
+      }
+    ],
+    "alert.hazard.now.polisi_tidur": [
+      {
+        "audio": "audio/responses/hazard_now_polisi_tidur.mp3",
+        "text": "Caution. Speed bump right here."
+      }
+    ],
+    "alert.hazard.ahead.polisi_tidur": [
+      {
+        "audio": [
+          "audio/responses/hazard_ahead_prefix.mp3",
+          "@markerDistanceM",
+          "audio/responses/hazard_ahead_meters.mp3",
+          "audio/responses/hazard_ahead_polisi_tidur.mp3"
+        ],
+        "text": "In @markerDistanceM meters, speed bump ahead."
+      }
+    ],
+    "alert.hazard.now.lubang": [
+      {
+        "audio": "audio/responses/hazard_now_lubang.mp3",
+        "text": "Caution. Pothole right here."
+      }
+    ],
+    "alert.hazard.ahead.lubang": [
+      {
+        "audio": [
+          "audio/responses/hazard_ahead_prefix.mp3",
+          "@markerDistanceM",
+          "audio/responses/hazard_ahead_meters.mp3",
+          "audio/responses/hazard_ahead_lubang.mp3"
+        ],
+        "text": "In @markerDistanceM meters, pothole ahead."
+      }
+    ],
+    "alert.hazard.now.tikungan": [
+      {
+        "audio": "audio/responses/hazard_now_tikungan.mp3",
+        "text": "Caution. Sharp bend right here."
+      }
+    ],
+    "alert.hazard.ahead.tikungan": [
+      {
+        "audio": [
+          "audio/responses/hazard_ahead_prefix.mp3",
+          "@markerDistanceM",
+          "audio/responses/hazard_ahead_meters.mp3",
+          "audio/responses/hazard_ahead_tikungan.mp3"
+        ],
+        "text": "In @markerDistanceM meters, sharp bend ahead."
+      }
+    ],
+    "alert.hazard.now.rawan": [
+      {
+        "audio": "audio/responses/hazard_now_rawan.mp3",
+        "text": "Caution. Hazard area right here."
+      }
+    ],
+    "alert.hazard.ahead.rawan": [
+      {
+        "audio": [
+          "audio/responses/hazard_ahead_prefix.mp3",
+          "@markerDistanceM",
+          "audio/responses/hazard_ahead_meters.mp3",
+          "audio/responses/hazard_ahead_rawan.mp3"
+        ],
+        "text": "In @markerDistanceM meters, hazard area ahead."
+      }
+    ],
+    "alert.hazard.now.lainnya": [
+      {
+        "audio": "audio/responses/hazard_now_lainnya.mp3",
+        "text": "Caution. Hazard right here."
+      }
+    ],
+    "alert.hazard.ahead.lainnya": [
+      {
+        "audio": [
+          "audio/responses/hazard_ahead_prefix.mp3",
+          "@markerDistanceM",
+          "audio/responses/hazard_ahead_meters.mp3",
+          "audio/responses/hazard_ahead_lainnya.mp3"
+        ],
+        "text": "In @markerDistanceM meters, hazard ahead."
+      }
+    ]
+  },
+  "numbers": {
+    "0": "audio/numbers/0.mp3",
+    "1": "audio/numbers/1.mp3",
+    "2": "audio/numbers/2.mp3",
+    "3": "audio/numbers/3.mp3",
+    "4": "audio/numbers/4.mp3",
+    "5": "audio/numbers/5.mp3",
+    "6": "audio/numbers/6.mp3",
+    "7": "audio/numbers/7.mp3",
+    "8": "audio/numbers/8.mp3",
+    "9": "audio/numbers/9.mp3",
+    "10": "audio/numbers/10.mp3",
+    "11": "audio/numbers/11.mp3",
+    "12": "audio/numbers/12.mp3",
+    "13": "audio/numbers/13.mp3",
+    "14": "audio/numbers/14.mp3",
+    "15": "audio/numbers/15.mp3",
+    "16": "audio/numbers/16.mp3",
+    "17": "audio/numbers/17.mp3",
+    "18": "audio/numbers/18.mp3",
+    "19": "audio/numbers/19.mp3",
+    "20": "audio/numbers/20.mp3",
+    "30": "audio/numbers/30.mp3",
+    "40": "audio/numbers/40.mp3",
+    "50": "audio/numbers/50.mp3",
+    "60": "audio/numbers/60.mp3",
+    "70": "audio/numbers/70.mp3",
+    "80": "audio/numbers/80.mp3",
+    "90": "audio/numbers/90.mp3"
+  },
+  "words": {
+    "hundred": "audio/words/hundred.mp3",
+    "thousand": "audio/words/thousand.mp3",
+    "point": "audio/words/point.mp3",
+    "hour": "audio/words/hour.mp3",
+    "hours": "audio/words/hours.mp3",
+    "minute": "audio/words/minute.mp3",
+    "minutes": "audio/words/minutes.mp3"
+  }
+}
